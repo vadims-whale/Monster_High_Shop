@@ -1,16 +1,3 @@
-"""Monster High Shop - school project: a small website made with Python + HTML + SQLite.
-
-Start it:  double-click Start_Shop.bat (Windows) / Start_Shop.command (Mac), or run  python server.py
-The website opens in your browser by itself. The exact address is printed in the black window -
-normally http://127.0.0.1:8000, but if an old copy of the shop is still running on port 8000 the
-new one uses 8001, 8002, ... (always open the address the window prints).
-
-Needs nothing but Python 3.9+ (http.server and sqlite3 come with Python).
-Keep this file, Monster_High_Shop.db and the static/ folder together.
-
-Pages:  /  home      /shop  catalogue with filters      /product/<id>  one set
-        /cart        /checkout   /my-orders             /admin  orders + status
-"""
 import html
 import mimetypes
 import re
@@ -28,16 +15,12 @@ from urllib.parse import parse_qs, quote, urlparse
 BASE = Path(__file__).parent
 DB_PATH = BASE / "Monster_High_Shop.db"
 STATIC = BASE / "static"
-HOST, PORT = "127.0.0.1", 8000      # 127.0.0.1 = only this computer can open the site
+HOST, PORT = "127.0.0.1", 8000
 STATUSES = ["Pending", "Shipped", "Delivered", "Cancelled"]
 MAX_PER_SET = 10
-VERSION = "v56 - all 50 product pictures"   # shown in the footer so you can see which copy is running
-DELIVERY_FEE = 3.00   # added once to every checkout (change it here)
+VERSION = "v57 - comments removed"
+DELIVERY_FEE = 3.00
 
-# ======================================================================
-# 1. DATABASE  (all SQL is in this part)
-# ======================================================================
-# Stock is stored as TEXT in the database, so it is cast to a number here.
 AVAILABLE_SQL = "MIN(CAST(d.stock AS INTEGER), CAST(f.stock AS INTEGER), CAST(a.stock AS INTEGER))"
 
 PRODUCT_SELECT = f"""
@@ -168,7 +151,7 @@ def place_order(customer, items):
             available = _available(con, product_id)
             if qty > available:
                 raise ValueError(f"Sorry, only {available} left of '{name['name']}'.")
-            fee = DELIVERY_FEE if not order_ids else 0   # the delivery fee is saved once, on the first order of the checkout
+            fee = DELIVERY_FEE if not order_ids else 0
             order_ids.append(con.execute(
                 """INSERT INTO Orders (order_date, quantity, status, client_id, final_product_id, delivery_fee)
                    VALUES (?, ?, 'Pending', ?, ?, ?)""",
@@ -217,9 +200,6 @@ def get_stock_overview():
     return [p for p in get_products(sort="new") if p["available"] <= 1]
 
 
-# ======================================================================
-# 2. HTML PAGES  (every page is built from small functions like these)
-# ======================================================================
 class NotFound(Exception):
     """Raised by a page function when the thing asked for does not exist (shown as a 404 page)."""
 
@@ -229,7 +209,7 @@ def esc(value):
 
 
 def money(value):
-    return f"€\u00a0{value:,.2f}"      # non-breaking space keeps "€ 12.00" on one line
+    return f"€\u00a0{value:,.2f}"
 
 
 def layout(title, body, cart_count=0, active=""):
@@ -514,9 +494,6 @@ def page_error(status, text, cart_count=0):
     return layout(str(status), body, cart_count)
 
 
-# ======================================================================
-# 3. SERVER  (turns web addresses into pages)
-# ======================================================================
 def parse_cart(cookie_header):
     """The cart lives in a cookie like  cart=3:1|7:2  (set id : quantity)."""
     cart = {}
@@ -540,13 +517,12 @@ def cart_cookie(cart):
 
 
 EMAIL_RE = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
-LV_INDEX_RE = re.compile(r"LV[-\s]?(\d{4})", re.IGNORECASE)   # Latvian post index, e.g. LV-5401
+LV_INDEX_RE = re.compile(r"LV[-\s]?(\d{4})", re.IGNORECASE)
 
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "MonsterHighShop"
 
-    # ---- helpers ----
     def cart(self):
         return parse_cart(self.headers.get("Cookie"))
 
@@ -584,7 +560,6 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    # ---- GET ----
     def do_GET(self):
         url = urlparse(self.path)
         params, path = parse_qs(url.query), url.path
@@ -615,11 +590,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_page(page_error(404, "This page does not exist.", count), 404)
         except NotFound:
             self.send_page(page_error(404, "That set does not exist.", count), 404)
-        except Exception as error:        # show a friendly page instead of a blank browser error
+        except Exception as error:
             print("ERROR", path, repr(error), file=sys.stderr)
             self.send_page(page_error(500, "Something went wrong. Please try again.", count), 500)
 
-    # ---- POST ----
     def do_POST(self):
         path, cart = urlparse(self.path).path, self.cart()
         count = sum(cart.values())
@@ -683,8 +657,6 @@ def main():
     if not DB_PATH.exists():
         sys.exit(f"Database not found: {DB_PATH}")
     ensure_delivery_column()
-    # If port 8000 is still used by an old copy of the shop, take the next free port
-    # (this was why the link sometimes did not match the running code).
     server = None
     for port in range(PORT, PORT + 20):
         try:
@@ -703,7 +675,7 @@ def main():
     print(f"Folder: {BASE}")
     print(f"Product pictures found in static/images: {pics}")
     print(f"Monster High Shop is running:  {url}   (close this window or press Ctrl+C to stop)")
-    threading.Timer(0.8, webbrowser.open, args=(url,)).start()   # opens the website by itself
+    threading.Timer(0.8, webbrowser.open, args=(url,)).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:
